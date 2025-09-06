@@ -1,0 +1,66 @@
+#include <WiFi.h>
+#include <HTTPClient.h>
+
+const char* ssid = "ADNAN";       // Ganti dengan WiFi kamu
+const char* password = "15071970";
+
+const char* server = "http://api.thingspeak.com/update";
+String apiKey = "0W8G249KAVSIS7E5";   // Ganti dengan Write API Key dari ThingSpeak
+
+const int trigPin = 33;
+const int echoPin = 32;
+
+long duration;
+float distanceCm;
+
+float readDistanceCM() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  duration = pulseIn(echoPin, HIGH, 30000); // timeout 30ms
+  distanceCm = duration * 0.034 / 2;
+  return distanceCm;
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\n✅ WiFi Connected!");
+}
+
+void loop() {
+  if (WiFi.status() == WL_CONNECTED) {
+    float jarak = readDistanceCM();
+
+    Serial.print("Distance: ");
+    Serial.print(jarak);
+    Serial.println(" cm");
+
+    HTTPClient http;
+    String url = String(server) + "?api_key=" + apiKey + "&field1=" + String(jarak);
+
+    http.begin(url);
+    int httpCode = http.GET();
+    if (httpCode > 0) {
+      String payload = http.getString();
+      Serial.println("ThingSpeak Response: " + payload);
+    } else {
+      Serial.println("❌ Error on HTTP request");
+    }
+    http.end();
+
+    delay(20000); // ThingSpeak minimal 15 detik per update
+  }
+}
